@@ -2,7 +2,6 @@ package com.nevruz.system.ota
 
 import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
-import java.util.concurrent.TimeUnit
 
 object ShizukuAccess {
     const val REQUEST_CODE = 4102
@@ -22,21 +21,11 @@ object ShizukuAccess {
     fun run(command: String, timeoutSeconds: Long = 10): ShellResult {
         if (!isBinderAvailable()) return ShellResult(false, "", "Shizuku service is not running.")
         if (!hasPermission()) return ShellResult(false, "", "Shizuku permission has not been granted.")
-        var process: Process? = null
         return try {
-            process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
-            val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
-            if (!finished) {
-                process.destroyForcibly()
-                ShellResult(false, "", "Command timed out.")
-            } else {
-                val output = process.inputStream.bufferedReader().use { it.readText() }.trim()
-                ShellResult(process.exitValue() == 0, output, if (process.exitValue() == 0) "OK" else "Command failed.")
-            }
+            val process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
+            ProcessRunner.collect(process, timeoutSeconds)
         } catch (error: Exception) {
             ShellResult(false, "", error.message ?: "Shizuku command failed.")
-        } finally {
-            process?.destroy()
         }
     }
 }
