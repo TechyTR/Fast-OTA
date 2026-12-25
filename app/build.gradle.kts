@@ -3,6 +3,13 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val generateFastOtaIcon by tasks.registering(Copy::class) {
+    from(rootProject.file("assets/Icon.png"))
+    into(layout.buildDirectory.dir("generated/res/fastOta/main/drawable-nodpi"))
+    rename { "fast_ota_icon.png" }
+}
+
 android {
     namespace = "com.nevruz.system.ota"
     compileSdk = 36
@@ -13,6 +20,7 @@ android {
         versionCode = 2
         versionName = "1.1.0"
     }
+    sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/res/fastOta/main"))
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -20,6 +28,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+tasks.named("preBuild").configure {
+    dependsOn(generateFastOtaIcon)
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.activity:activity-compose:1.11.0")
