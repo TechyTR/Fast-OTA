@@ -100,7 +100,7 @@ private fun FastOtaHome(logStore: LogStore) {
 
     fun runCommand(command: String, onResult: (ShellResult) -> Unit) {
         scope.launch {
-            val result = withContext(Dispatchers.IO) { ShellAccess.run(command, accessMode) }
+            val result = withContext(Dispatchers.IO) { ShellAccess.run(command, accessMode, context) }
             addLog("$command → ${if (result.success) "OK" else "FAILED"}: ${result.output.ifBlank { result.detail }}")
             onResult(result)
         }
@@ -116,7 +116,7 @@ private fun FastOtaHome(logStore: LogStore) {
             } else {
                 packages = result.output.lineSequence()
                     .mapNotNull { Regex("""package:([A-Za-z0-9_.]+)""").find(it)?.groupValues?.get(1) }
-                    .distinct().sorted()
+                    .distinct().sorted().toList()
                 selectedPackages.clear()
                 packageStatus = "${packages.size} system packages found. Select only packages you recognize."
                 runCommand("pm list packages -d") { disabled ->
@@ -141,7 +141,7 @@ private fun FastOtaHome(logStore: LogStore) {
             var success = 0
             for (pkg in targets) {
                 val command = if (disable) "pm disable-user --user 0 $pkg" else "pm enable $pkg"
-                val result = withContext(Dispatchers.IO) { ShellAccess.run(command, accessMode) }
+                val result = withContext(Dispatchers.IO) { ShellAccess.run(command, accessMode, context) }
                 addLog("$command → ${if (result.success) "OK" else "FAILED"}: ${result.output.ifBlank { result.detail }}")
                 if (result.success) success++
             }
