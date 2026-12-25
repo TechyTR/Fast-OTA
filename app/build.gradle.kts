@@ -21,7 +21,10 @@ android {
         versionName = "1.2.0"
     }
     sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/res/fastOta/main"))
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        aidl = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
