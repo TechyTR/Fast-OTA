@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -56,6 +58,9 @@ private fun FastOtaHome(logStore: LogStore) {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var rootResult by remember { mutableStateOf<RootCheckResult?>(null) }
+    var accessMode by remember { mutableStateOf("Automatic") }
+    var shizukuStatus by remember { mutableStateOf("Not checked") }
+    var shizukuBusy by remember { mutableStateOf(false) }
     val logs = remember { mutableStateListOf<String>().apply { addAll(logStore.readLast(40)) } }
 
     fun addLog(message: String) {
@@ -64,6 +69,21 @@ private fun FastOtaHome(logStore: LogStore) {
         logs.add(0, line)
         while (logs.size > 80) logs.removeAt(logs.lastIndex)
         logStore.append(line)
+    }
+
+    fun refreshShizuku() {
+        shizukuBusy = true
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { ShizukuAccess.run("id") }
+            shizukuStatus = when {
+                result.success -> "Connected • ${result.output}"
+                !ShizukuAccess.isBinderAvailable() -> "Shizuku service unavailable"
+                else -> result.detail
+            }
+            addLog(if (result.success) "Shizuku shell verified: ${result.output}"
+                else "Shizuku check failed: ${result.detail}")
+            shizukuBusy = false
+        }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -76,7 +96,43 @@ private fun FastOtaHome(logStore: LogStore) {
                         fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("System control", color = Color.White, fontSize = 30.sp,
                         fontWeight = FontWeight.Bold)
-                    Text("Root tools and update recovery", color = Color(0xFF9AA9BA), fontSize = 14.sp)
+                    Text("System tools and update recovery", color = Color(0xFF9AA9BA), fontSize = 14.sp)
+                }
+            }
+            item {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ACCESS MANAGER", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Selected: $accessMode", color = Color(0xFF9BCBFF), fontSize = 13.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { accessMode = "Automatic"; addLog("Access mode set to Automatic") },
+                                modifier = Modifier.weight(1f)) { Text("Auto") }
+                            Button(onClick = { accessMode = "Shizuku"; addLog("Access mode set to Shizuku") },
+                                modifier = Modifier.weight(1f)) { Text("Shizuku") }
+                            Button(onClick = { accessMode = "SU"; addLog("Access mode set to SU") },
+                                modifier = Modifier.weight(1f)) { Text("SU") }
+                        }
+                        Text("Shizuku: $shizukuStatus", color = Color(0xFFB8C4D2), fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                if (ShizukuAccess.isBinderAvailable()) {
+                                    ShizukuAccess.requestPermission()
+                                    shizukuStatus = "Permission request sent; approve it in Shizuku."
+                                    addLog("Shizuku permission request sent")
+                                } else {
+                                    shizukuStatus = "Install and start Shizuku, then pair it."
+                                    addLog("Shizuku service not detected")
+                                }
+                            }, modifier = Modifier.weight(1f)) { Text("Connect") }
+                            Button(onClick = { refreshShizuku() }, enabled = !shizukuBusy,
+                                modifier = Modifier.weight(1f)) {
+                                Text(if (shizukuBusy) "Checking…" else "Check")
+                            }
+                        }
+                        Text("Shizuku runs with shell-level privileges, not UID 0. System audio replacement and protected systemless overlays require SU. Supported package operations may work through Shizuku.",
+                            color = Color(0xFF8FA4B9), fontSize = 11.sp, lineHeight = 15.sp)
+                    }
                 }
             }
             item {
@@ -116,7 +172,7 @@ private fun FastOtaHome(logStore: LogStore) {
                 }
             }
             item { FeatureCard("Debloat Manager", "Package inventory, selected debloat actions and restore profiles.") }
-            item { FeatureCard("Sound Studio", "Lock / Unlock OGG replacement with independent gain and backups.") }
+            item { FeatureCard("Sound Studio", "Lock / Unlock OGG replacement with independent gain and backups. SU required to apply system files.") }
             item { FeatureCard("OTA Restore", "Verify saved customizations after firmware updates.") }
             item {
                 Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
@@ -136,7 +192,7 @@ private fun FastOtaHome(logStore: LogStore) {
                 }
             }
             item {
-                Text("Fast OTA 1.0.0  •  com.nevruz.system.ota", color = Color(0xFF647386),
+                Text("Fast OTA 1.1.0  •  com.nevruz.system.ota", color = Color(0xFF647386),
                     fontSize = 11.sp, modifier = Modifier.padding(bottom = 18.dp))
             }
         }
