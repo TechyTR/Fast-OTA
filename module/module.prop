@@ -1,0 +1,6 @@
+id=fastota-system-overlay
+name=Fast OTA System Overlay
+version=1.0.0
+versionCode=1
+author=TechyTR
+description=Systemless overlay payload managed by the Fast OTA Android app.
