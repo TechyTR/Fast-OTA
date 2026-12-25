@@ -1,10 +1,13 @@
 package com.nevruz.system.ota
 
+import android.content.Context
+
 object ShellAccess {
-    fun run(command: String, mode: String, timeoutSeconds: Long = 15): ShellResult {
+    fun run(command: String, mode: String, context: Context, timeoutSeconds: Long = 15): ShellResult {
         if (!command.matches(Regex("[A-Za-z0-9_./ ;=*'-]+"))) {
             return ShellResult(false, "", "Command contains unsupported characters.")
         }
+        ShizukuAccess.initialize(context)
         return when (mode) {
             "Shizuku" -> ShizukuAccess.run(command, timeoutSeconds)
             "SU" -> runSu(command, timeoutSeconds)
