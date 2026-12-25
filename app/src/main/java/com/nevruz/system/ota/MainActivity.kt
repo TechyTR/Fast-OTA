@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FastOtaHome(logStore: LogStore) {
     val context = LocalContext.current
+    ShizukuAccess.initialize(context)
     val scope = rememberCoroutineScope()
     val soundDir = remember { File(context.filesDir, "sounds").apply { mkdirs() } }
     val prefs = remember { context.getSharedPreferences("fast_ota", 0) }
